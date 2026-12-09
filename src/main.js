@@ -1,3 +1,6 @@
+import { Store } from './store.js';
+
+
 /* ============================================================
    1. CONSTANTS
    ============================================================ */
@@ -30,27 +33,15 @@ const initials = n => n.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCas
 const COL_DOTS = ['#9096AB','#3C8DF0','#00B894','#6C5CE7','#F0A93B','#E84393'];
 
 /* ============================================================
-   2. STORAGE  (window.storage → localStorage → memory)
+   2. STORAGE  — Supabase + localStorage fallback, see store.js
    ============================================================ */
-const KEY = 'flowlane:v1';
-let memoryFallback = null;
-const Store = {
-  async load(){
-    if (window.storage) {
-      try { const r = await window.storage.get(KEY); if (r && r.value) return JSON.parse(r.value); }
-      catch(e){ /* key missing or unavailable */ }
-    }
-    try { const v = localStorage.getItem(KEY); if (v) return JSON.parse(v); } catch(e){}
-    return memoryFallback;
-  },
-  async save(data){
-    const str = JSON.stringify(data);
-    if (window.storage) {
-      try { await window.storage.set(KEY, str); return; } catch(e){}
-    }
-    try { localStorage.setItem(KEY, str); } catch(e){ memoryFallback = JSON.parse(str); }
-  }
-};
+let syncWarned = false;
+Store.onSyncError(() => {
+  if (syncWarned) return;           // one toast per failure streak, not one per keystroke
+  syncWarned = true;
+  toast('Could not save to Supabase. Your changes are kept on this device and will retry.', null, null, 8000);
+  setTimeout(() => { syncWarned = false; }, 15000);
+});
 
 /* ============================================================
    3. STATE
@@ -1075,9 +1066,11 @@ function normalise(s){
   return s;
 }
 (async function init(){
-  state = normalise(await Store.load());
+  const loaded = await Store.load();
+  state = normalise(loaded.state);
   applyTheme();
   renderAll();
   save();
+  if (loaded.error) toast('Could not reach Supabase. Showing the copy saved on this device.', null, null, 8000);
 })();
 
