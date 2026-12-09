@@ -3,3 +3,5 @@ dist
 .DS_Store
 Claude-Code-Playbook/
 .claude/settings.local.json
+.env.local
+.env*.local
